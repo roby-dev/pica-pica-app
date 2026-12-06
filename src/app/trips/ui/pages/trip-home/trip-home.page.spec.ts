@@ -62,6 +62,26 @@ describe('Trip pages', () => {
     expect(text(root)).toContain('Registra tu primer cambio');
   });
 
+  it('counts only cash against the budget and shows the card total apart', async () => {
+    const harness = await boot('/trip');
+    const store = TestBed.inject(TripsStore);
+    await store.createTrip({ name: 'Arica', baseCurrency: 'PEN', destinationCurrency: 'CLP', cardCurrency: 'USD', budgetMinor: 100000 });
+    const at = '2026-12-06T10:00:00-05:00';
+    await store.recordExpense({ what: 'Taxi', categoryKey: 'transport', amount: Money.of(35, currency('PEN')), payment: 'cash', occurredAt: at });
+    await store.recordExpense({ what: 'Zapatillas', categoryKey: 'shopping', amount: Money.of(14990, currency('CLP')), payment: 'card', occurredAt: at });
+    await settle(harness);
+    const root = harness.routeNativeElement!;
+
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(text(root)).toContain('Presupuesto de efectivo');
+    });
+    expect(text(root)).toContain('S/ 87.47');
+    expect(text(root)).toContain('💵 Efectivo S/ 35.00 · 💳 Tarjeta S/ 52.47');
+    expect(text(root)).toContain('Te quedan S/ 965.00 de S/ 1,000.00');
+    expect(root.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('4');
+  });
+
   async function openCalculator(exchange: boolean) {
     const harness = await boot('/trip');
     const store = TestBed.inject(TripsStore);

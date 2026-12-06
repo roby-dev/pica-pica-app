@@ -176,7 +176,14 @@ describe('trip', () => {
     expect(summary.cashLeft).toEqual(Money.of(30000, CLP));
     expect(summary.card.pending).toEqual(Money.of(14.99, USD));
     expect(summary.card.confirmed).toEqual(Money.zero(USD));
-    expect(summary.remaining).toEqual(Money.of(1000 - 87.47, PEN));
+    expect(summary.remaining).toEqual(Money.of(1000 - 35, PEN));
+  });
+
+  it('leaves the cash budget untouched by card expenses', () => {
+    const summary = summarizeTrip(trip(), [expense([], Money.of(14990, CLP), 'card')]);
+    expect(summary.spent).toEqual(Money.of(52.47, PEN));
+    expect(summary.byPayment.card).toEqual(Money.of(52.47, PEN));
+    expect(summary.remaining).toEqual(Money.of(1000, PEN));
   });
 
   it('compares confirmed card charges against their estimate', () => {

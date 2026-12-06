@@ -21,7 +21,9 @@ import { formatAge, formatMoney, formatRatePerBase } from '../../components/trip
           <pp-glass-surface class="flex flex-col gap-2 p-4">
             <p class="text-sm text-ink-muted">Gastado en {{ trip.baseCurrency }}</p>
             <p class="text-4xl font-extrabold tracking-tight text-ink">{{ money(s.spent) }}</p>
+            <p class="text-sm text-ink-muted">💵 Efectivo {{ money(s.byPayment.cash) }} · 💳 Tarjeta {{ money(s.byPayment.card) }}</p>
             @if (s.budget; as budget) {
+              <p class="pt-1 text-sm font-semibold text-ink">Presupuesto de efectivo</p>
               <div class="h-2.5 overflow-hidden rounded-full bg-chip" role="progressbar" [attr.aria-valuenow]="progress()" aria-valuemin="0" aria-valuemax="100">
                 <div class="h-full rounded-full" [class]="overBudget() ? 'bg-danger' : 'bg-accent-strong'" [style.width.%]="progress()"></div>
               </div>
@@ -44,7 +46,7 @@ import { formatAge, formatMoney, formatRatePerBase } from '../../components/trip
             <pp-glass-surface class="flex flex-col gap-1 p-4">
               <p class="text-sm text-ink-muted">Tarjeta {{ trip.cardCurrency }}</p>
               <p class="text-xl font-bold text-ink">{{ money(cardTotal()) }}</p>
-              <p class="text-xs text-ink-muted">≈ {{ money(s.card.pending) }} por confirmar</p>
+              <p class="text-xs text-ink-muted">≈ {{ money(s.byPayment.card) }} · {{ money(s.card.pending) }} por confirmar</p>
             </pp-glass-surface>
           </div>
 
@@ -119,7 +121,7 @@ import { formatAge, formatMoney, formatRatePerBase } from '../../components/trip
             }
           </div>
           <div class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Presupuesto total (opcional)</span>
+            <span class="text-sm text-ink-muted">Presupuesto de efectivo (opcional)</span>
             <pp-amount-input [currency]="baseCode()" [(valueMinor)]="budgetMinor" />
           </div>
           @if (error(); as message) {
@@ -171,7 +173,7 @@ export class TripHomePage {
   protected readonly progress = computed(() => {
     const s = this.store.activeSummary();
     if (!s?.budget || s.budget.amountMinor <= 0) return 0;
-    return Math.min(100, Math.round((s.spent.amountMinor / s.budget.amountMinor) * 100));
+    return Math.min(100, Math.round((s.byPayment.cash.amountMinor / s.budget.amountMinor) * 100));
   });
   protected readonly overBudget = computed(() => (this.store.activeSummary()?.remaining?.amountMinor ?? 0) < 0);
   protected readonly cardTotal = computed(() => {

@@ -286,7 +286,9 @@ export interface CategoryTotal {
 
 export interface TripSummary {
   readonly spent: Money;
+  /** Cash budget: only cash expenses count against it; card charges are tracked apart. */
   readonly budget: Money | null;
+  /** Budget minus cash spent; card expenses never reduce it. */
   readonly remaining: Money | null;
   readonly byCategory: readonly CategoryTotal[];
   readonly byPayment: { readonly cash: Money; readonly card: Money };
@@ -343,7 +345,7 @@ export function summarizeTrip(trip: Trip, movements: readonly TripMovement[]): T
   return {
     spent: Money.fromMinor(spent, base),
     budget: trip.budget,
-    remaining: trip.budget ? Money.fromMinor(trip.budget.amountMinor - spent, base) : null,
+    remaining: trip.budget ? Money.fromMinor(trip.budget.amountMinor - cash, base) : null,
     byCategory,
     byPayment: { cash: Money.fromMinor(cash, base), card: Money.fromMinor(onCard, base) },
     cashLeft: cashBalance(movements, trip.destinationCurrency),

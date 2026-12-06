@@ -22,7 +22,7 @@ import { formatDelta, formatMoney, formatRatePerBase } from '../../components/tr
             <p class="text-sm text-ink-muted">{{ s.expenseCount }} gastos</p>
             @if (s.budget; as budget) {
               <p class="text-sm" [class]="(s.remaining?.amountMinor ?? 0) < 0 ? 'text-danger-text' : 'text-ink'">
-                Presupuesto {{ money(budget) }} · {{ budgetLine() }}
+                Presupuesto de efectivo {{ money(budget) }} · {{ budgetLine() }}
               </p>
             }
           </pp-glass-surface>
