@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideExpenses } from '@pp/expenses';
 import { provideInsights } from '@pp/insights';
 import { provideSettings } from '@pp/settings';
+import { provideTrips } from '@pp/trips';
 import { ToastService } from '@pp/shared/ui';
 import { routes } from '../../app.routes';
 import { TAB_ITEMS } from '../navigation/tab-items';
@@ -18,6 +19,7 @@ async function boot(url = '/') {
       provideSettings({ persistence: 'memory' }),
       provideExpenses({ persistence: 'memory' }),
       provideInsights(),
+      provideTrips({ persistence: 'memory' }),
     ],
   });
   const harness = await RouterTestingHarness.create(url);

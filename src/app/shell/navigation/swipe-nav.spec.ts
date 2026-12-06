@@ -19,7 +19,8 @@ describe('adjacentTab', () => {
   it('walks the tabs in order', () => {
     expect(adjacentTab('/add', 1)).toBe('/history');
     expect(adjacentTab('/history', 1)).toBe('/insights');
-    expect(adjacentTab('/settings', -1)).toBe('/insights');
+    expect(adjacentTab('/insights', 1)).toBe('/trip');
+    expect(adjacentTab('/settings', -1)).toBe('/trip');
   });
 
   it('stops at both ends', () => {

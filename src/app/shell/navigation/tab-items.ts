@@ -5,5 +5,6 @@ export const TAB_ITEMS: readonly TabItem[] = [
   { path: '/add', label: 'Agregar', icon: 'plus' },
   { path: '/history', label: 'Historial', icon: 'list' },
   { path: '/insights', label: 'Análisis', icon: 'chart' },
+  { path: '/trip', label: 'Viaje', icon: 'plane' },
   { path: '/settings', label: 'Ajustes', icon: 'settings' },
 ];

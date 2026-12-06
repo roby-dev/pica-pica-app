@@ -4,6 +4,7 @@ import { expensesRoutes } from '@pp/expenses';
 import { insightsRoutes } from '@pp/insights';
 import { settingsRoutes } from '@pp/settings';
 import { AppLayout } from '@pp/shell';
+import { tripsRoutes } from '@pp/trips';
 
 /** Composition root: each feature owns its routes, the shell owns the frame around them. */
 export const routes: Routes = [
@@ -15,6 +16,7 @@ export const routes: Routes = [
       ...expensesRoutes,
       ...insightsRoutes,
       ...backupRoutes,
+      ...tripsRoutes,
       { path: 'settings', children: settingsRoutes },
       { path: '**', redirectTo: 'add' },
     ],

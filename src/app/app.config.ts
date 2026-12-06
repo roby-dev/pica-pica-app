@@ -13,6 +13,7 @@ import { provideInsights } from '@pp/insights';
 import { provideSettings } from '@pp/settings';
 import { provideShared } from '@pp/shared/di';
 import { provideShell } from '@pp/shell';
+import { provideTrips } from '@pp/trips';
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
 
@@ -28,6 +29,7 @@ export const appConfig: ApplicationConfig = {
     provideSettings({ persistence: 'indexeddb' }),
     provideExpenses({ persistence: 'indexeddb' }),
     provideInsights(),
+    provideTrips({ persistence: 'indexeddb' }),
     { provide: LOCALE_ID, useValue: 'es-PE' },
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

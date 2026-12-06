@@ -19,6 +19,7 @@
       "@pp/insights": ["./src/app/insights/index.ts"],
       "@pp/settings": ["./src/app/settings/index.ts"],
       "@pp/backup": ["./src/app/backup/index.ts"],
+      "@pp/trips": ["./src/app/trips/index.ts"],
       "@pp/shell": ["./src/app/shell/index.ts"],
       "@pp/shared/di": ["./src/app/shared/di/index.ts"],
       "@pp/shared/kernel": ["./src/app/shared/kernel/index.ts"],
