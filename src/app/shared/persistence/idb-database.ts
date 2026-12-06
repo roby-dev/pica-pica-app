@@ -25,6 +25,12 @@ const MIGRATIONS: readonly Upgrade[] = [
     db.createObjectStore('settings', { keyPath: 'key' });
     db.createObjectStore('meta', { keyPath: 'key' });
   },
+  // v2: travel mode keeps trips and their movements apart from everyday expenses.
+  (db) => {
+    db.createObjectStore('trips', { keyPath: 'id' });
+    const movements = db.createObjectStore('tripMovements', { keyPath: 'id' });
+    movements.createIndex('by_tripId', 'tripId');
+  },
 ];
 
 export const DB_VERSION = MIGRATIONS.length;

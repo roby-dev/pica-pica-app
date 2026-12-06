@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { DB_VERSION, openPicaPicaDb } from './idb-database';
 import { requestPersistentStorage } from './storage-persist';
 
@@ -6,7 +7,7 @@ let counter = 0;
 const freshName = () => `pica-pica-test-${counter++}`;
 
 describe('openPicaPicaDb', () => {
-  it('creates every store of schema v1', async () => {
+  it('creates every store of the current schema', async () => {
     const db = await openPicaPicaDb(freshName());
     expect(db.version).toBe(DB_VERSION);
     expect([...db.objectStoreNames].sort()).toEqual([
@@ -15,7 +16,25 @@ describe('openPicaPicaDb', () => {
       'meta',
       'paymentMethods',
       'settings',
+      'tripMovements',
+      'trips',
     ]);
+    db.close();
+  });
+
+  it('upgrades a v1 database to add trips without touching expenses', async () => {
+    const name = freshName();
+    const v1 = await openDB(name, 1, {
+      upgrade(db) {
+        db.createObjectStore('expenses', { keyPath: 'id' });
+      },
+    });
+    await v1.put('expenses', { id: 'kept' });
+    v1.close();
+
+    const db = await openPicaPicaDb(name);
+    expect(await db.get('expenses', 'kept')).toEqual({ id: 'kept' });
+    expect(db.transaction('tripMovements').store.index('by_tripId').keyPath).toBe('tripId');
     db.close();
   });
 

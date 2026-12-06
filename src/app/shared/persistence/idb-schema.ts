@@ -53,6 +53,33 @@ export interface MetaRecord {
   seededAt: string | null;
 }
 
+export interface MoneyRecord {
+  amountMinor: number;
+  currency: string;
+}
+
+export interface TripRecord {
+  id: string;
+  name: string;
+  baseCurrency: string;
+  destinationCurrency: string;
+  cardCurrency: string;
+  budget: MoneyRecord | null;
+  status: string;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+/** An exchange or an expense of a trip; `kind` tells which fields are present. */
+export interface TripMovementRecord {
+  id: string;
+  tripId: string;
+  kind: string;
+  occurredAt: string;
+  createdAt: string;
+  [field: string]: unknown;
+}
+
 export interface PicaPicaDb extends DBSchema {
   expenses: {
     key: string;
@@ -67,4 +94,6 @@ export interface PicaPicaDb extends DBSchema {
   paymentMethods: { key: string; value: PaymentMethodRecord };
   settings: { key: string; value: SettingsRecord };
   meta: { key: string; value: MetaRecord };
+  trips: { key: string; value: TripRecord };
+  tripMovements: { key: string; value: TripMovementRecord; indexes: { by_tripId: string } };
 }
