@@ -197,6 +197,17 @@ describe('trip', () => {
   });
 });
 
+describe('rounding', () => {
+  it('rounds a CLP cash expense at PEN cents and keeps payment totals equal to spent', () => {
+    const movements: TripMovement[] = [exchange(100, 25000)];
+    const cash = expense(movements, Money.of(1234, CLP), 'cash', market, 'e1');
+    expect(cash.base.amountMinor).toBe(494);
+    const card = expense(movements, Money.of(777, CLP), 'card', market, 'e2');
+    const summary = summarizeTrip(trip(), [...movements, cash, card]);
+    expect(summary.byPayment.cash.amountMinor + summary.byPayment.card.amountMinor).toBe(summary.spent.amountMinor);
+  });
+});
+
 describe('rateBetween', () => {
   it('crosses rates through the table base', () => {
     expect(rateBetween(table, 'CLP', 'PEN')).toBeCloseTo(0.0035, 10);

@@ -53,13 +53,16 @@ export function movementFromRecord(record: TripMovementRecord): TripMovement | n
   const payment = record['payment'];
   const rateSource = String(record['rateSource']);
   if (!amount || !base || !isTripCategory(categoryKey) || (payment !== 'cash' && payment !== 'card')) return null;
+  const baseRate = Number(record['baseRate']);
+  if (!(Number.isFinite(baseRate) && baseRate > 0)) return null;
 
   let card: CardCharge | null = null;
   const rawCard = record['card'] as { estimated: unknown; confirmed: unknown; baseRatePerCard: number } | null;
   if (rawCard) {
     const estimated = money(rawCard.estimated);
-    if (!estimated) return null;
-    card = { estimated, confirmed: money(rawCard.confirmed), baseRatePerCard: Number(rawCard.baseRatePerCard) };
+    const baseRatePerCard = Number(rawCard.baseRatePerCard);
+    if (!estimated || !(Number.isFinite(baseRatePerCard) && baseRatePerCard > 0)) return null;
+    card = { estimated, confirmed: money(rawCard.confirmed), baseRatePerCard };
   }
 
   return {
@@ -70,7 +73,7 @@ export function movementFromRecord(record: TripMovementRecord): TripMovement | n
     amount,
     payment,
     base,
-    baseRate: Number(record['baseRate']),
+    baseRate,
     rateSource: (RATE_SOURCES.has(rateSource) ? rateSource : 'market') as RateSource,
     card,
   };

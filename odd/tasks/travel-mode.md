@@ -25,3 +25,4 @@ Branch: main (user-directed, as in pica-pica-mvp). Delivery: ask-on-risk. Test r
 - L3 Out of scope today: per-category budget planning, card payment (PEN→USD) tracking, backup/cloud of trips. Traveling today, so the slice targets in-trip use.
 - L4 (2026-12-06) Evidence: 393 tests green in UTC and America/Lima, lint + lint:verify clean, build OK (5 lazy trip chunks). Angular CLI needs Node >= 22.22: run with ~/.nvm/versions/node/v24.21.0/bin first in PATH. es-PE formats USD as "USD 14.99".
 - L5 Next: push to deploy Pages (user decision); later backup/cloud of trips, per-category planning, card payment tracking.
+- L6 (2026-12-06) Independent verifier: no blockers, S1-S7 and S9 pass. Its probes became regression tests (CLP rounding, record round-trip, invalid rate rejected); 396 tests green.
