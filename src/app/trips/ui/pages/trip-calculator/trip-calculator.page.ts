@@ -23,52 +23,33 @@ import { formatAge, formatMoney, formatRatePerBase } from '../../components/trip
           </div>
         </pp-glass-surface>
 
-        <pp-glass-surface class="flex flex-col divide-y divide-chip-border px-4">
-          <div class="flex items-baseline justify-between gap-3 py-3">
-            <div>
-              <p class="font-semibold text-ink">💵 Con tu efectivo</p>
-              <p class="text-xs text-ink-muted">{{ rate(cashRateValue(), trip.baseCurrency, code()) }}</p>
-            </div>
-            <p class="text-xl font-bold text-ink">{{ money(atCash()) }}</p>
-          </div>
-          <div class="flex items-baseline justify-between gap-3 py-3">
-            <div>
-              <p class="font-semibold text-ink">📈 A tasa de mercado</p>
-              <p class="text-xs text-ink-muted">{{ rate(marketRate(), trip.baseCurrency, code()) }}</p>
-            </div>
-            <p class="text-xl font-bold text-ink">{{ money(atMarket()) }}</p>
-          </div>
-          <div class="flex items-baseline justify-between gap-3 py-3">
-            <div>
-              <p class="font-semibold text-ink">💳 Cargo en tarjeta</p>
-              <p class="text-xs text-ink-muted">Estimado, sin comisiones del banco</p>
-            </div>
-            <p class="text-xl font-bold text-ink">{{ money(onCard()) }}</p>
-          </div>
+        <div class="flex justify-center gap-2">
+          <pp-chip label="💵 Efectivo" [selected]="payment() === 'cash'" (toggled)="payment.set('cash')" />
+          <pp-chip label="💳 Tarjeta" [selected]="payment() === 'card'" (toggled)="payment.set('card')" />
+        </div>
+
+        <pp-glass-surface class="flex flex-col gap-1 p-4">
+          <p class="text-sm text-ink-muted">{{ payment() === 'cash' ? 'Pagando en efectivo' : 'Pagando con tarjeta' }}</p>
+          <p class="text-4xl font-extrabold tracking-tight text-ink">{{ money(result()) }}</p>
+          <p class="text-sm text-ink-muted">{{ rateLabel() }} · {{ rate(appliedRate(), trip.baseCurrency, code()) }}</p>
+          @if (payment() === 'card') {
+            <p class="text-sm text-ink">Cargo estimado en tarjeta: ≈ {{ money(onCard()) }}</p>
+            <p class="text-xs text-ink-muted">Sin comisiones del banco</p>
+          }
         </pp-glass-surface>
 
         @if (advice(); as text) {
-          <p class="px-1 text-sm text-ink">{{ text }}</p>
+          <p class="px-1 text-sm text-ink-muted">{{ text }}</p>
         }
 
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            class="min-h-14 rounded-pill bg-cta font-semibold text-on-cta disabled:opacity-50"
-            [disabled]="!amountMinor()"
-            (click)="register('cash')"
-          >
-            Registrar efectivo
-          </button>
-          <button
-            type="button"
-            class="glass min-h-14 font-semibold text-ink disabled:opacity-50"
-            [disabled]="!amountMinor()"
-            (click)="register('card')"
-          >
-            Registrar tarjeta
-          </button>
-        </div>
+        <button
+          type="button"
+          class="min-h-14 rounded-pill bg-cta text-lg font-semibold text-on-cta disabled:opacity-50"
+          [disabled]="!amountMinor()"
+          (click)="register()"
+        >
+          Registrar gasto
+        </button>
       </div>
     } @else {
       <p class="px-1 text-ink-muted">No hay un viaje activo.</p>
@@ -91,6 +72,7 @@ export class TripCalculatorPage {
     () => this.store.activeTrip()?.destinationCurrency ?? ('CLP' as CurrencyCode),
   );
   protected readonly amountMinor = signal<number | null>(null);
+  protected readonly payment = signal<'cash' | 'card'>('cash');
 
   private readonly amount = computed(() => {
     const minor = this.amountMinor();
@@ -109,6 +91,16 @@ export class TripCalculatorPage {
 
   protected readonly atCash = computed(() => this.convertTo(this.cashRateValue(), 'base'));
   protected readonly atMarket = computed(() => this.convertTo(this.marketRate(), 'base'));
+  /** Cash uses the rate of your exchanges (market until you record one); card uses the market rate. */
+  private readonly cashFallsBack = computed(() => this.payment() === 'cash' && this.cashRateValue() === null);
+  protected readonly appliedRate = computed(() =>
+    this.payment() === 'cash' && !this.cashFallsBack() ? this.cashRateValue() : this.marketRate(),
+  );
+  protected readonly result = computed(() => (this.payment() === 'cash' && !this.cashFallsBack() ? this.atCash() : this.atMarket()));
+  protected readonly rateLabel = computed(() => {
+    if (this.payment() === 'card') return 'Tasa internacional';
+    return this.cashFallsBack() ? 'Aún no registras un cambio: tasa internacional' : 'Tasa de tu cambio';
+  });
   protected readonly onCard = computed(() => {
     const trip = this.store.activeTrip();
     return trip ? this.convertTo(this.store.market()(this.code(), trip.cardCurrency), 'card') : null;
@@ -142,9 +134,9 @@ export class TripCalculatorPage {
     void this.router.navigate(['/trip']);
   }
 
-  protected register(method: 'cash' | 'card'): void {
+  protected register(): void {
     void this.router.navigate(['/trip/expense'], {
-      queryParams: { amount: this.amountMinor(), currency: this.code(), method },
+      queryParams: { amount: this.amountMinor(), currency: this.code(), method: this.payment() },
     });
   }
 

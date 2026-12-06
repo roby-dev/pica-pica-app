@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { CLOCK, ID_GENERATOR } from '@pp/shared/di';
+import { Money, currency } from '@pp/shared/kernel';
 import { FakeClock, SequentialIdGenerator } from '@pp/shared/testing';
 import { RATE_SOURCE } from '../../../application/ports/rate-source';
 import { TRIP_REPOSITORY } from '../../../application/ports/trip.repository';
@@ -61,15 +62,24 @@ describe('Trip pages', () => {
     expect(text(root)).toContain('Registra tu primer cambio');
   });
 
-  it('converts a local price and hands it to the expense form', async () => {
+  async function openCalculator(exchange: boolean) {
     const harness = await boot('/trip');
-    await TestBed.inject(TripsStore).createTrip({
+    const store = TestBed.inject(TripsStore);
+    await store.createTrip({
       name: 'Arica',
       baseCurrency: 'PEN',
       destinationCurrency: 'CLP',
       cardCurrency: 'USD',
       budgetMinor: null,
     });
+    if (exchange) {
+      await store.recordExchange({
+        from: Money.of(140, currency('PEN')),
+        to: Money.of(41000, currency('CLP')),
+        note: null,
+        occurredAt: '2026-12-06T10:00:00-05:00',
+      });
+    }
     await harness.navigateByUrl('/trip/calculator');
     await vi.waitFor(() => {
       harness.detectChanges();
@@ -80,11 +90,30 @@ describe('Trip pages', () => {
     amount.value = '14990';
     amount.dispatchEvent(new Event('input'));
     harness.detectChanges();
+    return { harness, root };
+  }
 
-    expect(text(root)).toContain('52.47');
-    expect(text(root)).toContain('14.99');
+  const chip = (root: Element, label: string) =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('pp-chip button')).find((b) => text(b).includes(label))!;
 
-    button(root, 'Registrar tarjeta').click();
+  it('values cash at the rate of your exchange', async () => {
+    const { harness, root } = await openCalculator(true);
+    chip(root, 'Efectivo').click();
+    harness.detectChanges();
+    expect(text(root)).toContain('Tasa de tu cambio · 1 PEN = 292.86 CLP');
+    expect(text(root)).toContain('S/ 51.19');
+    expect(text(root)).not.toContain('USD 14.99');
+  });
+
+  it('values card at the market rate and hands it to the expense form', async () => {
+    const { harness, root } = await openCalculator(true);
+    chip(root, 'Tarjeta').click();
+    harness.detectChanges();
+    expect(text(root)).toContain('Tasa internacional · 1 PEN = 285.71 CLP');
+    expect(text(root)).toContain('S/ 52.47');
+    expect(text(root)).toContain('USD 14.99');
+
+    button(root, 'Registrar gasto').click();
     await settle(harness);
     await vi.waitFor(() => {
       harness.detectChanges();
