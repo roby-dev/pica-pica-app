@@ -3,29 +3,36 @@ import { CatalogStore, ExpensesStore, type ImportSummary } from '@pp/expenses';
 import { SettingsStore } from '@pp/settings';
 import { CLOCK } from '@pp/shared/di';
 import { err, ok, parseCurrency, toIsoWithOffset, type DomainError, type Result } from '@pp/shared/kernel';
+import { TripsStore } from '@pp/trips';
 import { buildBackup, parseBackup, type BackupFile } from './backup-file';
 
 export interface RestoreSummary extends ImportSummary {
   readonly categories: number;
   readonly methods: number;
+  readonly trips: number;
+  readonly tripMovements: number;
 }
 
-/** Exports everything the user created and merges a backup back in. Restoring never deletes or overwrites expenses. */
+/** Exports everything the user created and merges a backup back in. Restoring never deletes or overwrites data. */
 @Injectable({ providedIn: 'root' })
 export class BackupService {
   private readonly expenses = inject(ExpensesStore);
   private readonly catalog = inject(CatalogStore);
   private readonly settings = inject(SettingsStore);
+  private readonly trips = inject(TripsStore);
   private readonly clock = inject(CLOCK);
 
-  createBackup(): BackupFile {
+  async createBackup(): Promise<BackupFile> {
     const { theme, defaultCurrency, antExpenseThreshold } = this.settings.settings();
+    const { trips, movements } = await this.trips.exportAll();
     return buildBackup({
       exportedAt: toIsoWithOffset(this.clock.now()),
       settings: { theme, defaultCurrency, antThresholdMinor: antExpenseThreshold.amountMinor },
       categories: this.catalog.categories(),
       methods: this.catalog.methods(),
       expenses: this.expenses.all(),
+      trips,
+      tripMovements: movements,
     });
   }
 
@@ -76,6 +83,8 @@ export class BackupService {
         antExpenseThreshold: { amountMinor: file.settings.antThresholdMinor, currency: currency.value },
       });
     }
-    return ok({ ...summary, categories, methods });
+
+    const tripSummary = await this.trips.importAll(file.trips, file.tripMovements);
+    return ok({ ...summary, categories, methods, trips: tripSummary.trips, tripMovements: tripSummary.movements });
   }
 }

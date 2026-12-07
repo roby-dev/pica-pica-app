@@ -14,7 +14,7 @@ import { deliverFile } from './deliver-file';
       <pp-glass-surface class="flex flex-col gap-3 p-4">
         <h2 class="text-lg font-bold text-ink">Exportar mis datos</h2>
         <p class="text-sm text-ink-muted">
-          Guarda un archivo con tus gastos, categorías y ajustes. Si borras la app o cambias de teléfono, lo
+          Guarda un archivo con tus gastos, viajes, categorías y ajustes. Si borras la app o cambias de teléfono, lo
           restauras desde aquí.
         </p>
         <button
@@ -45,6 +45,9 @@ import { deliverFile } from './deliver-file';
         @if (restored(); as s) {
           <p class="text-sm text-ink" role="status">
             {{ s.imported }} gastos restaurados · {{ s.duplicates }} ya existían
+            @if (s.trips > 0 || s.tripMovements > 0) {
+              · {{ s.trips }} {{ s.trips === 1 ? 'viaje' : 'viajes' }} ({{ s.tripMovements }} mov.)
+            }
             @if (s.invalid > 0) {
               · {{ s.invalid }} inválidos
             }
@@ -102,12 +105,16 @@ export class BackupPage {
     this.busy.set(true);
     this.exported.set(null);
     try {
-      const file = this.backup.createBackup();
+      const file = await this.backup.createBackup();
       const day = file.exportedAt.slice(0, 10);
       const outcome = await deliverFile(`pica-pica-respaldo-${day}.json`, JSON.stringify(file), 'application/json');
       if (outcome !== 'cancelled') {
         await this.backup.markExported();
-        this.exported.set(`${file.expenses.length} gastos exportados`);
+        const tripsText =
+          file.trips.length > 0
+            ? ` y ${file.trips.length} ${file.trips.length === 1 ? 'viaje' : 'viajes'}`
+            : '';
+        this.exported.set(`${file.expenses.length} gastos${tripsText} exportados`);
       }
     } catch {
       this.exported.set('No se pudo exportar. Intenta de nuevo.');

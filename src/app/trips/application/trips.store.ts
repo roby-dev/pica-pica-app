@@ -25,6 +25,18 @@ export const RATES_TTL_MS = 2 * 60 * 60 * 1000;
 
 export type RatesStatus = 'idle' | 'loading' | 'offline';
 
+export interface TripBackupData {
+  readonly trips: readonly Trip[];
+  readonly movements: readonly TripMovement[];
+}
+
+export interface TripImportSummary {
+  readonly trips: number;
+  readonly movements: number;
+  readonly duplicateTrips: number;
+  readonly duplicateMovements: number;
+}
+
 const byNewest = (a: TripMovement, b: TripMovement) =>
   b.occurredAt.localeCompare(a.occurredAt) || b.createdAt.localeCompare(a.createdAt);
 
@@ -161,6 +173,78 @@ export class TripsStore {
   async deleteMovement(tripId: string, movementId: string): Promise<void> {
     await this.repository.deleteMovement(movementId);
     this.replaceMovements(tripId, (list) => list.filter((m) => m.id !== movementId));
+  }
+
+  /** Reads every trip and movement from storage, including past trips not yet loaded in memory. */
+  async exportAll(): Promise<TripBackupData> {
+    const trips = await this.repository.listTrips();
+    const movementLists = await Promise.all(trips.map((t) => this.repository.listMovements(t.id)));
+    return { trips, movements: movementLists.flat() };
+  }
+
+  /** Merges backed-up trips and movements without overwriting existing data or creating two active trips. */
+  async importAll(trips: readonly Trip[], movements: readonly TripMovement[]): Promise<TripImportSummary> {
+    await this.load();
+    const existingTripIds = new Set(this.tripList().map((t) => t.id));
+    let hasActive = this.activeTrip() !== null;
+    let importedTrips = 0;
+    let duplicateTrips = 0;
+
+    for (const trip of trips) {
+      if (existingTripIds.has(trip.id)) {
+        duplicateTrips++;
+        continue;
+      }
+      const toSave = trip.status === 'active' && hasActive ? completeTrip(trip, this.clock.now()) : trip;
+      if (toSave.status === 'active') hasActive = true;
+      await this.repository.saveTrip(toSave);
+      existingTripIds.add(toSave.id);
+      this.tripList.update((list) => [...list, toSave]);
+      this.movementsByTrip.update((all) => (toSave.id in all ? all : { ...all, [toSave.id]: [] }));
+      importedTrips++;
+    }
+
+    const byTrip = new Map<string, TripMovement[]>();
+    for (const movement of movements) {
+      if (!existingTripIds.has(movement.tripId)) continue;
+      const bucket = byTrip.get(movement.tripId);
+      if (bucket) bucket.push(movement);
+      else byTrip.set(movement.tripId, [movement]);
+    }
+
+    // Collect movement IDs across all existing trips so a cross-trip ID collision never overwrites another trip's movement.
+    const existingByTrip = new Map<string, readonly TripMovement[]>();
+    const existingMovementIds = new Set<string>();
+    for (const trip of this.tripList()) {
+      const list = await this.repository.listMovements(trip.id);
+      existingByTrip.set(trip.id, list);
+      for (const m of list) existingMovementIds.add(m.id);
+    }
+
+    let importedMovements = 0;
+    let duplicateMovements = 0;
+    for (const [tripId, incoming] of byTrip) {
+      const existing = existingByTrip.get(tripId) ?? [];
+      const added: TripMovement[] = [];
+      for (const movement of incoming) {
+        if (existingMovementIds.has(movement.id)) {
+          duplicateMovements++;
+          continue;
+        }
+        await this.repository.saveMovement(movement);
+        existingMovementIds.add(movement.id);
+        added.push(movement);
+        importedMovements++;
+      }
+      if (added.length > 0 || tripId in this.movementsByTrip()) {
+        this.movementsByTrip.update((all) => ({
+          ...all,
+          [tripId]: [...existing, ...added].sort(byNewest),
+        }));
+      }
+    }
+
+    return { trips: importedTrips, movements: importedMovements, duplicateTrips, duplicateMovements };
   }
 
   private async addMovement(movement: TripMovement): Promise<void> {
