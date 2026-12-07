@@ -21,8 +21,8 @@
   --color-link: oklch(0.45 0.12 262);
   --radius-glass: 1.5rem;
   --radius-pill: 999px;
-  --blur-glass: 24px;
-  --blur-glass-strong: 32px;
+  --blur-glass: 16px;
+  --blur-glass-strong: 20px;
 }
 
 :root {
