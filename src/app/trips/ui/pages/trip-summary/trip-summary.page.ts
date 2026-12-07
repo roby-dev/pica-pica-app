@@ -49,8 +49,36 @@ import { formatDelta, formatMoney, formatRatePerBase } from '../../components/tr
             <div class="flex justify-between text-ink"><span>💵 Efectivo</span><span class="font-semibold">{{ money(s.byPayment.cash) }}</span></div>
             <div class="flex justify-between text-ink"><span>💳 Tarjeta</span><span class="font-semibold">{{ money(s.byPayment.card) }}</span></div>
             <p class="text-sm text-ink-muted">Tasa promedio de tu efectivo: {{ rate(s.cashRate, t.baseCurrency, t.destinationCurrency) }}</p>
-            <p class="text-sm text-ink-muted">Efectivo {{ t.destinationCurrency }} sobrante: {{ money(s.cashLeft) }}</p>
+            @if (!hasCashFlow()) {
+              <p class="text-sm text-ink-muted">Efectivo {{ t.destinationCurrency }} sobrante: {{ money(s.cashLeft) }}</p>
+            }
           </pp-glass-surface>
+
+          @if (hasCashFlow()) {
+            <pp-glass-surface class="flex flex-col gap-2 p-4">
+              <h2 class="font-bold text-ink">Cierre de efectivo</h2>
+              <div class="flex justify-between text-ink">
+                <span>Cambiado a {{ t.destinationCurrency }}</span>
+                <span class="font-semibold">{{ money(s.cashFlow.exchangedIn) }}</span>
+              </div>
+              @if (s.cashFlow.exchangedOut.amountMinor > 0) {
+                <div class="flex justify-between text-ink">
+                  <span>Devuelto a {{ t.baseCurrency }}</span>
+                  <span class="font-semibold">{{ money(s.cashFlow.exchangedOut) }}</span>
+                </div>
+                @if (s.cashFlow.exchangeDiff; as diff) {
+                  <div class="flex justify-between text-sm text-ink-muted">
+                    <span>Diferencia cambiaria</span>
+                    <span [class]="diff.amountMinor < 0 ? 'text-danger-text' : 'text-ink'">{{ delta(diff) }}</span>
+                  </div>
+                }
+              }
+              <div class="flex justify-between text-sm text-ink-muted">
+                <span>Sobrante en {{ t.destinationCurrency }}</span>
+                <span class="font-semibold" [class.text-danger-text]="s.cashLeft.amountMinor < 0">{{ money(s.cashLeft) }}</span>
+              </div>
+            </pp-glass-surface>
+          }
 
           <pp-glass-surface class="flex flex-col gap-2 p-4">
             <h2 class="font-bold text-ink">Tarjeta ({{ t.cardCurrency }})</h2>
@@ -84,12 +112,21 @@ export class TripSummaryPage {
 
   protected readonly money = formatMoney;
   protected readonly rate = formatRatePerBase;
+  protected readonly delta = formatDelta;
   protected readonly category = tripCategory;
 
   protected readonly trip = computed(() => (this.store.loaded() ? this.store.tripById(this.id()) : null));
   protected readonly summary = computed(() => {
     const trip = this.trip();
     return trip ? summarizeTrip(trip, this.store.movementsFor(trip.id)) : null;
+  });
+  protected readonly hasCashFlow = computed(() => {
+    const s = this.summary();
+    return s
+      ? s.cashFlow.exchangedIn.amountMinor > 0 ||
+          s.cashFlow.exchangedOut.amountMinor > 0 ||
+          s.cashLeft.amountMinor !== 0
+      : false;
   });
   protected readonly budgetLine = computed(() => {
     const remaining = this.summary()?.remaining;

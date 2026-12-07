@@ -197,6 +197,36 @@ describe('trip', () => {
     expect(summary.card.pending).toEqual(Money.zero(USD));
   });
 
+  it('tracks cash exchanged in, returned to base, and FX spread difference', () => {
+    // Buy 87,000 CLP with 300 PEN (rate = 300/87000 ≈ 0.0034482759 PEN/CLP)
+    const buy = exchange(300, 87000, 'x1');
+    const movements: TripMovement[] = [buy];
+    movements.push(expense(movements, Money.of(78030, CLP), 'cash', market, 'e1'));
+    // Return leftover 8,970 CLP (cost ~30.93 PEN) for 28.00 PEN -> -2.93 PEN spread
+    const ret = recordExchange(
+      trip(),
+      { from: Money.of(8970, CLP), to: Money.of(28, PEN), note: 'Vuelta', occurredAt: now.toISOString() },
+      { id: 'x2', now },
+    );
+    if (!ret.ok) throw ret.error;
+    movements.push(ret.value);
+
+    const summary = summarizeTrip(trip(), movements);
+    expect(summary.cashLeft).toEqual(Money.zero(CLP));
+    expect(summary.cashFlow.exchangedIn).toEqual(Money.of(300, PEN));
+    expect(summary.cashFlow.exchangedOut).toEqual(Money.of(28, PEN));
+    expect(summary.cashFlow.returnedDestination).toEqual(Money.of(8970, CLP));
+    expect(summary.cashFlow.exchangeDiff).toEqual(Money.of(-2.93, PEN));
+  });
+
+  it('reports null exchangeDiff when no destination cash was returned', () => {
+    const summary = summarizeTrip(trip(), [exchange(300, 87000)]);
+    expect(summary.cashFlow.exchangedIn).toEqual(Money.of(300, PEN));
+    expect(summary.cashFlow.exchangedOut).toEqual(Money.zero(PEN));
+    expect(summary.cashFlow.returnedDestination).toEqual(Money.zero(CLP));
+    expect(summary.cashFlow.exchangeDiff).toBeNull();
+  });
+
   it('keeps totals frozen when market rates change later', () => {
     const spent = expense([], Money.of(10000, CLP), 'card');
     const later = summarizeTrip(trip(), [spent]);

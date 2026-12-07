@@ -284,6 +284,17 @@ export interface CategoryTotal {
   readonly count: number;
 }
 
+export interface CashFlowSummary {
+  /** Base currency converted into destination cash (base -> destination). */
+  readonly exchangedIn: Money;
+  /** Base currency recovered from destination cash (destination -> base). */
+  readonly exchangedOut: Money;
+  /** Destination cash handed back when converting to base. */
+  readonly returnedDestination: Money;
+  /** Recovered base minus what those destination units cost at `cashRate` (negative = FX spread loss). */
+  readonly exchangeDiff: Money | null;
+}
+
 export interface TripSummary {
   readonly spent: Money;
   /** Cash budget: only cash expenses count against it; card charges are tracked apart. */
@@ -294,6 +305,7 @@ export interface TripSummary {
   readonly byPayment: { readonly cash: Money; readonly card: Money };
   readonly cashLeft: Money;
   readonly cashRate: number | null;
+  readonly cashFlow: CashFlowSummary;
   readonly card: {
     /** Estimated charges still waiting for the statement. */
     readonly pending: Money;
@@ -307,6 +319,7 @@ export interface TripSummary {
 
 export function summarizeTrip(trip: Trip, movements: readonly TripMovement[]): TripSummary {
   const base = trip.baseCurrency;
+  const destination = trip.destinationCurrency;
   const card = trip.cardCurrency;
   let spent = 0;
   let cash = 0;
@@ -315,10 +328,22 @@ export function summarizeTrip(trip: Trip, movements: readonly TripMovement[]): T
   let confirmed = 0;
   let confirmedEstimate = 0;
   let expenseCount = 0;
+  let exchangedIn = 0;
+  let exchangedOut = 0;
+  let returnedDestination = 0;
   const categories = new Map<TripCategoryKey, { minor: number; count: number }>();
 
   for (const movement of movements) {
-    if (movement.kind !== 'expense' || movement.base.currency !== base) continue;
+    if (movement.kind === 'exchange') {
+      if (movement.from.currency === base && movement.to.currency === destination) {
+        exchangedIn += movement.from.amountMinor;
+      } else if (movement.from.currency === destination && movement.to.currency === base) {
+        returnedDestination += movement.from.amountMinor;
+        exchangedOut += movement.to.amountMinor;
+      }
+      continue;
+    }
+    if (movement.base.currency !== base) continue;
     expenseCount++;
     spent += movement.base.amountMinor;
     if (movement.payment === 'cash') cash += movement.base.amountMinor;
@@ -342,14 +367,27 @@ export function summarizeTrip(trip: Trip, movements: readonly TripMovement[]): T
     .map(([key, { minor, count }]) => ({ key, total: Money.fromMinor(minor, base), count }))
     .sort((a, b) => b.total.amountMinor - a.total.amountMinor);
 
+  const avgCashRate = cashRate(movements, destination, base);
+  const returnedDestMoney = Money.fromMinor(returnedDestination, destination);
+  const exchangeDiff =
+    returnedDestination > 0 && avgCashRate !== null
+      ? Money.fromMinor(exchangedOut - convert(returnedDestMoney, avgCashRate, base).amountMinor, base)
+      : null;
+
   return {
     spent: Money.fromMinor(spent, base),
     budget: trip.budget,
     remaining: trip.budget ? Money.fromMinor(trip.budget.amountMinor - cash, base) : null,
     byCategory,
     byPayment: { cash: Money.fromMinor(cash, base), card: Money.fromMinor(onCard, base) },
-    cashLeft: cashBalance(movements, trip.destinationCurrency),
-    cashRate: cashRate(movements, trip.destinationCurrency, base),
+    cashLeft: cashBalance(movements, destination),
+    cashRate: avgCashRate,
+    cashFlow: {
+      exchangedIn: Money.fromMinor(exchangedIn, base),
+      exchangedOut: Money.fromMinor(exchangedOut, base),
+      returnedDestination: returnedDestMoney,
+      exchangeDiff,
+    },
     card: {
       pending: Money.fromMinor(pending, card),
       confirmed: Money.fromMinor(confirmed, card),
